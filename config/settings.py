@@ -34,8 +34,9 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG')
 
-ALLOWED_HOSTS = []
-
+# Dominios permitidos y orígenes confiables para CSRF en producción
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=['https://oirs-padrelascasas.duckdns.org'])
 
 # Application definition
 
@@ -185,3 +186,4 @@ DEFAULT_FROM_EMAIL = 'oirs@padrelascasas.cl'
 
 # Ruta del panel admin (en producción se oculta desde .env)
 ADMIN_URL = env('ADMIN_URL', default='admin/')
+STATIC_ROOT = BASE_DIR / 'staticfiles'

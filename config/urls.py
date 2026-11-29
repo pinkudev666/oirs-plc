@@ -22,6 +22,7 @@ from app_auth.views import (
     CambiarPasswordView
 )
 from app_encuestas.views import EncuestaSatisfaccionView  # Vista de encuestas en MongoDB
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
