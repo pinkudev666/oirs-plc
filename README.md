@@ -6,7 +6,7 @@ Plataforma web para la gestión de solicitudes ciudadanas (Reclamos, Sugerencias
 - **Backend:** Python, Django, Django REST Framework, SimpleJWT
 - **Bases de Datos:** PostgreSQL (núcleo transaccional y trazabilidad) + MongoDB (encuestas anónimas de satisfacción)
 - **Frontend:** React (Vite) + Bootstrap 5
-- **Despliegue / Portal:** WordPress + Nginx (Proxy Inverso) + Gunicorn
+- **Despliegue / Portal:** WordPress + Nginx (Proxy Inverso) + Gunicorn + Certbot (HTTPS)
 
 ## Estructura del Proyecto
 - `app_auth/`: Autenticación por RUT (Módulo 11), `UsuarioBase`, `Paciente`, `Funcionario`, `Establecimiento`, perfil y recuperación de contraseña.
