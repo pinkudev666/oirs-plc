@@ -182,3 +182,6 @@ PASSWORD_RESET_TIMEOUT = 900
 
 # En desarrollo imprime los correos en la consola del CMD (sin necesitar servidor SMTP real)
 DEFAULT_FROM_EMAIL = 'oirs@padrelascasas.cl'
+
+# Ruta del panel admin (en producción se oculta desde .env)
+ADMIN_URL = env('ADMIN_URL', default='admin/')

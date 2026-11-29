@@ -67,6 +67,10 @@ class SolicitudViewSet(viewsets.ModelViewSet):
             logger.error("Error de BD al actualizar solicitud: %s", str(e))
             # Devuelve un mensaje genérico y limpio en JSON (HTTP 500)
             raise APIException('No fue posible actualizar la solicitud en este momento.')
+    
+    # Impide eliminar solicitudes OIRS para garantizar la trazabilidad legal (Ley N° 20.584)
+    def perform_destroy(self, instance):
+        raise PermissionDenied('Las solicitudes OIRS no pueden eliminarse por trazabilidad legal.')
 
 # Endpoint híbrido que cruza PostgreSQL + MongoDB para el Dashboard de Reportes (TC-04)
 class ReporteHibridoView(APIView):

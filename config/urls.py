@@ -27,7 +27,8 @@ from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Ruta privada y aleatoria del panel de administración (oculta /admin/)
+    path(settings.ADMIN_URL, admin.site.urls),
     # Devuelve el perfil del usuario logueado (Paciente o Funcionario)
     path('api/auth/me/', PerfilUsuarioView.as_view(), name='perfil_usuario'),
     # Endpoint público para registrar nuevos ciudadanos (valida RUT y crea UsuarioBase + Paciente)
