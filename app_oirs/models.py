@@ -21,15 +21,41 @@ class Solicitud(models.Model):
         ('Resuelto', 'Resuelto'),
     ]
 
+    # Medios de respuesta disponibles para el ciudadano
+    MEDIOS_RESPUESTA = [
+        ('Email', 'Email'),
+        ('Carta Certificada', 'Carta Certificada'),
+        ('Retiro en Oficina', 'Retiro en Oficina'),
+    ]
+
     id_solicitud = models.AutoField(primary_key=True)  # Folio único de la solicitud
 
-    # Relaciones obligatorias: impiden solicitudes huérfanas (integridad referencial)
+    # Paciente registrado (opcional para permitir ingreso ciudadano sin cuenta)
     paciente = models.ForeignKey(
         Paciente,
         on_delete=models.PROTECT,
         db_column='id_paciente',
         related_name='solicitudes',
+        null=True,
+        blank=True,
     )
+    # Datos opcionales cuando el ciudadano ingresa sin registrarse
+    nombre_ciudadano = models.CharField(max_length=120, blank=True, null=True)
+    rut_ciudadano = models.CharField(max_length=20, blank=True, null=True)
+    correo_ciudadano = models.EmailField(blank=True, null=True)
+    # Preferencia de entrega de respuesta formal (aplica con o sin registro)
+    medio_respuesta = models.CharField(
+        max_length=30,
+        choices=MEDIOS_RESPUESTA,
+        default='Email',
+    )
+    direccion_postal = models.CharField(max_length=200, blank=True, null=True)
+
+    # Trazabilidad de entrega de respuesta (Ley N° 20.584)
+    fecha_resolucion = models.DateTimeField(null=True, blank=True)
+    entrega_confirmada = models.BooleanField(default=False)
+    observacion_entrega = models.CharField(max_length=200, blank=True, null=True)
+
     establecimiento = models.ForeignKey(
         Establecimiento,
         on_delete=models.PROTECT,

@@ -1,111 +1,430 @@
+/* Paleta institucional Municipalidad de Padre Las Casas y escala de accesibilidad */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --plc-blue-top: #0055a5;
+  --plc-blue-diag: #0066b3;
+  --plc-cyan: #0693e3;
+  --plc-cyan-dark: #057bc0;
+  --plc-teal-banner: #1e6e7d;
+  --plc-dark: #2b3036;
+  --plc-darker: #1e2226;
+  --plc-light-bg: #f4f6f9;
+  --text-main: #212529;
+  --zoom-scale: 1;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+/* Control dinámico de tamaño de fuente para accesibilidad (100%, 125%, 150%) */
+html {
+  font-size: calc(16px * var(--zoom-scale));
 }
 
 body {
+  font-family: 'Open Sans', sans-serif;
+  color: var(--text-main);
+  background-color: #ffffff;
+  line-height: 1.6;
+  overflow-x: hidden;
   margin: 0;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+h1, h2, h3, h4, h5, .font-condensed, .nav-link, .btn-plc {
+  font-family: 'Roboto Condensed', sans-serif;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* Barra superior de control y accesibilidad */
+.demo-bar {
+  background-color: var(--plc-darker);
+  color: #ffffff;
+  font-size: 0.85rem;
+  padding: 7px 0;
+  border-bottom: 2px solid var(--plc-cyan);
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
+.demo-pill {
   border-radius: 4px;
-  color: var(--text-h);
+  padding: 4px 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #e9ecef;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.demo-pill.active,
+.demo-pill:hover {
+  background-color: var(--plc-cyan);
+  border-color: var(--plc-cyan);
+  color: #ffffff;
+}
+
+/* Franja superior azul marino */
+.plc-top-utility {
+  background-color: var(--plc-blue-top);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 7px 0;
+  letter-spacing: 0.4px;
+}
+
+.plc-top-utility a {
+  color: #ffffff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.92;
+  transition: opacity 0.2s;
+}
+
+.plc-top-utility a:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Cabecera blanca con corte diagonal azul derecho */
+.plc-brand-band {
+  position: relative;
+  background-color: #ffffff;
+  min-height: 130px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.plc-brand-band::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 24%;
+  background-color: var(--plc-blue-diag);
+  clip-path: polygon(18% 0, 100% 0, 100% 100%, 0% 100%);
+  z-index: 1;
+}
+
+.plc-brand-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 14px 0;
+}
+
+.logo-muni-centrado {
+  height: 105px;
+  width: auto;
+  display: block;
+}
+
+@media (max-width: 767.98px) {
+  .plc-brand-band::after {
+    width: 14%;
+    clip-path: polygon(35% 0, 100% 0, 100% 100%, 0% 100%);
+  }
+  .logo-muni-centrado {
+    height: 82px;
+  }
+}
+
+/* Sub-barra de navegación OIRS */
+.plc-subnav {
+  background-color: #164f5b;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.plc-subnav .nav-link {
+  color: #ffffff;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.65rem 1.1rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+
+.plc-subnav .nav-link:hover,
+.plc-subnav .nav-link.active {
+  background-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+
+/* Hero Banner en tono Teal institucional */
+.hero-banner {
+  background: linear-gradient(135deg, rgba(24, 92, 107, 0.93), rgba(35, 118, 133, 0.88)),
+    url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1600&q=80')
+      center/cover no-repeat;
+  padding: clamp(32px, 4.5vw, 52px) 0;
+  color: #ffffff;
+  border-bottom: 4px solid var(--plc-cyan);
+}
+
+.hero-banner h1 {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  margin: 0;
+}
+
+.breadcrumb-tag {
+  background-color: rgba(0, 0, 0, 0.35);
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-size: 0.88rem;
+  display: inline-block;
+}
+
+/* Tarjetas selectoras de modalidad */
+.access-mode-card {
+  border: 2px solid #dee2e6;
+  border-radius: 8px;
+  padding: 16px 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: #ffffff;
+  height: 100%;
+}
+
+.access-mode-card:hover {
+  border-color: var(--plc-cyan);
+  background-color: #f8fbff;
+}
+
+.access-mode-card.active {
+  border-color: var(--plc-cyan);
+  background-color: #eef7fe;
+  box-shadow: 0 4px 12px rgba(6, 147, 227, 0.12);
+}
+
+/* Barras de sección y botones institucionales */
+.section-bar {
+  background: linear-gradient(90deg, var(--plc-cyan) 0%, #0582ca 100%);
+  color: #ffffff;
+  font-family: 'Roboto Condensed', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 12px 18px;
+  font-size: 1.1rem;
+  letter-spacing: 0.5px;
+  margin-bottom: 1.5rem;
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(6, 147, 227, 0.18);
+}
+
+.title-cyan {
+  color: var(--plc-cyan);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.btn-plc {
+  background-color: var(--plc-cyan);
+  color: #ffffff;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 10px 24px;
+  border-radius: 5px;
+  border: none;
+  letter-spacing: 0.5px;
+  transition: background-color 0.2s;
+}
+
+.btn-plc:hover {
+  background-color: var(--plc-cyan-dark);
+  color: #ffffff;
+}
+
+/* Controles de formulario accesibles */
+.form-control,
+.form-select {
+  border: 2px solid #adb5bd;
+  border-radius: 5px;
+  padding: 0.65rem 0.9rem;
+  font-size: 1rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--plc-cyan);
+  box-shadow: 0 0 0 0.25rem rgba(6, 147, 227, 0.25);
+}
+
+.radio-card-group {
+  background-color: var(--plc-light-bg);
+  border: 2px solid #dee2e6;
+  padding: 12px 16px;
+  border-radius: 5px;
+}
+
+/* Semáforos de plazos legales (Ley N° 20.584) */
+.semaforo-verde {
+  background-color: #d1e7dd;
+  color: #0f5132;
+  border: 1px solid #badbcc;
+  font-weight: 700;
+}
+
+.semaforo-amarillo {
+  background-color: #fff3cd;
+  color: #664d03;
+  border: 1px solid #ffecb5;
+  font-weight: 700;
+}
+
+.semaforo-rojo {
+  background-color: #f8d7da;
+  color: #842029;
+  border: 1px solid #f5c2c7;
+  font-weight: 700;
+}
+
+/* Tablas modernas responsivas */
+.aesthetic-table-card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+}
+
+.aesthetic-table {
+  margin-bottom: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.aesthetic-table thead th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-family: 'Roboto Condensed', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  letter-spacing: 0.6px;
+  padding: 16px 20px;
+  border-bottom: 2px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.aesthetic-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.aesthetic-table tbody tr:hover {
+  background-color: #f1f8fe;
+}
+
+.aesthetic-table tbody td {
+  padding: 18px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.aesthetic-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cesfam-badge-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background-color: rgba(6, 147, 227, 0.12);
+  color: var(--plc-cyan);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pill-soft-success {
+  background-color: #dcfce7;
+  color: #166534;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-soft-warning {
+  background-color: #fef3c7;
+  color: #92400e;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-soft-danger {
+  background-color: #fee2e2;
+  color: #991b1b;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rating-pill {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-weight: 700;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Pie de página institucional */
+.main-footer {
+  background-color: var(--plc-dark);
+  color: #ced4da;
+  padding: 45px 0 25px;
+  margin-top: 4rem;
+}
+
+.main-footer h5 {
+  color: #ffffff;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.footer-list {
+  list-style: none;
+  padding: 0;
+}
+
+.footer-list li {
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.footer-list a {
+  color: #ced4da;
+  text-decoration: none;
+}
+
+.footer-list a:hover {
+  color: var(--plc-cyan);
+}
+
+.post-footer {
+  background-color: var(--plc-darker);
+  color: #adb5bd;
+  padding: 14px 0;
+  font-size: 0.85rem;
 }

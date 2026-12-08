@@ -1,5 +1,5 @@
 // URL base de tu API en Django
-const API_URL = 'http://127.0.0.1:8000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
 
 // Construye las cabeceras HTTP e incluye el Token JWT si hay sesión iniciada
 function obtenerHeaders(requiereAuth = true) {
@@ -95,9 +95,17 @@ export async function enviarEncuesta(datos) {
   return data;
 }
 
-// Obtener reporte híbrido PostgreSQL + MongoDB (solo Encargado OIRS y Dirección)
-export async function obtenerReportes() {
-  const res = await fetch(`${API_URL}/reportes/`, {
+// Obtener reporte consolidado con filtros opcionales por recinto y fecha (solo Encargado OIRS y Dirección)
+export async function obtenerReportes(filtros = {}) {
+  const params = new URLSearchParams();
+  if (filtros.establecimiento) params.append('establecimiento', filtros.establecimiento);
+  if (filtros.fecha_desde) params.append('fecha_desde', filtros.fecha_desde);
+  if (filtros.fecha_hasta) params.append('fecha_hasta', filtros.fecha_hasta);
+
+  const query = params.toString();
+  const url = query ? `${API_URL}/reportes/?${query}` : `${API_URL}/reportes/`;
+
+  const res = await fetch(url, {
     headers: obtenerHeaders(true),
   });
   const data = await res.json();
@@ -157,6 +165,18 @@ export async function cambiarPassword(current_password, new_password) {
     method: 'POST',
     headers: obtenerHeaders(true),
     body: JSON.stringify({ current_password, new_password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw data;
+  return data;
+}
+
+// Enviar una solicitud OIRS ciudadana sin iniciar sesión (endpoint público)
+export async function crearSolicitudPublica(datos) {
+  const res = await fetch(`${API_URL}/solicitudes-publicas/`, {
+    method: 'POST',
+    headers: obtenerHeaders(false),
+    body: JSON.stringify(datos),
   });
   const data = await res.json();
   if (!res.ok) throw data;

@@ -13,10 +13,25 @@ function soloLetras(texto) {
   return texto.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, '');
 }
 
-// Componente de autenticación: Login, Registro, Solicitar recuperación y Nueva clave
+// Lee el modo actual desde el hash de la URL (#/login, #/registro, #/recuperar)
+function obtenerModoDesdeUrl() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('uid') && params.get('token')) return 'nueva_clave';
+
+  const hash = window.location.hash;
+  if (hash === '#/login') return 'login';
+  if (hash === '#/registro') return 'registro';
+  if (hash === '#/recuperar') return 'recuperar';
+  return 'inicio';
+}
+
+/**
+ * Componente de autenticación con rutas separadas (#/login, #/registro, #/recuperar),
+ * validación visual de campos obligatorios en rojo, checklist de clave segura y estética PLC.
+ */
 export default function AuthForm({ onLoginExitoso }) {
-  // Modos posibles: 'login', 'registro', 'recuperar', 'nueva_clave'
-  const [modo, setModo] = useState('login');
+  // Modos posibles: 'inicio', 'login', 'registro', 'recuperar', 'nueva_clave'
+  const [modo, setModo] = useState(obtenerModoDesdeUrl);
 
   // Parámetros del enlace de recuperación (?uid=...&token=...)
   const [uidReset, setUidReset] = useState('');
@@ -30,6 +45,9 @@ export default function AuthForm({ onLoginExitoso }) {
   const [apellidos, setApellidos] = useState('');
   const [correoContacto, setCorreoContacto] = useState('');
 
+  // Controla si el usuario ya intentó enviar el formulario (para marcar campos vacíos en rojo)
+  const [intentoEnviar, setIntentoEnviar] = useState(false);
+
   // Controla los botones de ojito para mostrar/ocultar contraseñas
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
@@ -39,7 +57,7 @@ export default function AuthForm({ onLoginExitoso }) {
   const [error, setError] = useState('');
   const [mensajeOk, setMensajeOk] = useState('');
 
-  // Si el usuario abrió el enlace del correo (?uid=...&token=...), pasa directo a 'nueva_clave'
+  // Escucha cambios en el enlace (?uid=...&token=...) y botones Atrás/Adelante del navegador
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const uid = params.get('uid');
@@ -49,34 +67,96 @@ export default function AuthForm({ onLoginExitoso }) {
       setTokenReset(token);
       setModo('nueva_clave');
     }
+
+    function alCambiarHash() {
+      setModo(obtenerModoDesdeUrl());
+      setError('');
+      setIntentoEnviar(false);
+    }
+    window.addEventListener('hashchange', alCambiarHash);
+    return () => window.removeEventListener('hashchange', alCambiarHash);
   }, []);
 
-  // Limpia alertas y campos sensibles al cambiar de vista
-  function cambiarModo(nuevoModo) {
-    setModo(nuevoModo);
+  // Cambia de vista actualizando la ruta en la barra del navegador
+  function irARuta(nuevoModo) {
     setError('');
     setMensajeOk('');
+    setIntentoEnviar(false);
     setMostrarPassword(false);
     setConfirmarPassword('');
     setMostrarConfirmar(false);
+
+    if (nuevoModo === 'inicio') {
+      window.location.hash = '';
+    } else if (nuevoModo !== 'nueva_clave') {
+      window.location.hash = `#/${nuevoModo}`;
+    }
+    setModo(nuevoModo);
   }
 
   // Validaciones visuales en tiempo real
   const tieneRut = rut.trim().length > 0;
   const rutEsValido = tieneRut ? validarRut(rut) : false;
+  const faltaRut = intentoEnviar && !tieneRut;
+
+  const tieneNombres = nombres.trim().length > 0;
+  const faltaNombres = intentoEnviar && !tieneNombres;
+
+  const tieneApellidos = apellidos.trim().length > 0;
+  const faltaApellidos = intentoEnviar && !tieneApellidos;
 
   const tieneCorreo = correoContacto.trim().length > 0;
   const correoEsValido = tieneCorreo
     ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoContacto.trim())
-    : true;
+    : false;
+  const faltaCorreo = intentoEnviar && !tieneCorreo;
+
+  const tienePassword = password.length > 0;
+  const faltaPassword = intentoEnviar && !tienePassword;
+
+  // Reglas de contraseña segura en tiempo real (coinciden con el backend)
+  const reglasPassword = [
+    { texto: 'Mínimo 8 caracteres', cumple: password.length >= 8 },
+    { texto: 'Al menos 1 letra mayúscula (A-Z)', cumple: /[A-Z]/.test(password) },
+    { texto: 'Al menos 1 letra minúscula (a-z)', cumple: /[a-z]/.test(password) },
+    { texto: 'Al menos 1 número (0-9)', cumple: /\d/.test(password) },
+    { texto: 'Al menos 1 símbolo (ej. !@#$%*)', cumple: /[^A-Za-z0-9\s]/.test(password) },
+  ];
+  const reglasCumplidas = reglasPassword.filter((r) => r.cumple).length;
+  const passwordEsSegura = reglasCumplidas === reglasPassword.length;
+  const porcentajePassword = Math.round((reglasCumplidas / reglasPassword.length) * 100);
 
   const tieneConfirmacion = confirmarPassword.length > 0;
+  const faltaConfirmacion = intentoEnviar && !tieneConfirmacion;
   const passwordsCoinciden = tieneConfirmacion && password === confirmarPassword;
 
   async function manejarSubmit(e) {
     e.preventDefault();
+    setIntentoEnviar(true);
     setError('');
     setMensajeOk('');
+
+    // Verifica campos obligatorios vacíos según la vista activa antes de llamar al backend
+    if (modo === 'login' && (!tieneRut || !tienePassword)) {
+      setError('Por favor completa los campos obligatorios marcados en rojo.');
+      return;
+    }
+    if (
+      modo === 'registro' &&
+      (!tieneRut || !tieneNombres || !tieneApellidos || !tieneCorreo || !tienePassword || !tieneConfirmacion)
+    ) {
+      setError('Por favor completa todos los campos obligatorios marcados en rojo.');
+      return;
+    }
+    if (modo === 'recuperar' && !tieneRut) {
+      setError('Debes ingresar tu RUT para recuperar la contraseña.');
+      return;
+    }
+    if (modo === 'nueva_clave' && (!tienePassword || !tieneConfirmacion)) {
+      setError('Por favor completa los campos obligatorios marcados en rojo.');
+      return;
+    }
+
     setCargando(true);
 
     try {
@@ -85,8 +165,24 @@ export default function AuthForm({ onLoginExitoso }) {
         localStorage.setItem('access_token', tokens.access);
         localStorage.setItem('refresh_token', tokens.refresh);
         const perfil = await obtenerPerfil();
+        window.location.hash = '';
         onLoginExitoso(perfil);
       } else if (modo === 'registro') {
+        if (!rutEsValido) {
+          setError('El RUT ingresado no es válido.');
+          setCargando(false);
+          return;
+        }
+        if (!correoEsValido) {
+          setError('Debes ingresar un correo electrónico válido.');
+          setCargando(false);
+          return;
+        }
+        if (!passwordEsSegura) {
+          setError('Tu contraseña aún no cumple todos los requisitos de seguridad.');
+          setCargando(false);
+          return;
+        }
         if (password !== confirmarPassword) {
           setError('Las contraseñas no coinciden.');
           setCargando(false);
@@ -95,26 +191,30 @@ export default function AuthForm({ onLoginExitoso }) {
         await registrarPaciente({
           rut,
           nombre_completo: `${nombres.trim()} ${apellidos.trim()}`,
-          correo_contacto: correoContacto.trim() || null,
+          correo_contacto: correoContacto.trim(),
           password,
         });
+        irARuta('login');
         setMensajeOk('Cuenta creada con éxito. Ahora puedes iniciar sesión con tu RUT.');
-        cambiarModo('login');
         setPassword('');
       } else if (modo === 'recuperar') {
         const res = await solicitarRecuperacion(rut);
         setMensajeOk(res.mensaje);
       } else if (modo === 'nueva_clave') {
+        if (!passwordEsSegura) {
+          setError('Tu contraseña aún no cumple todos los requisitos de seguridad.');
+          setCargando(false);
+          return;
+        }
         if (password !== confirmarPassword) {
           setError('Las contraseñas no coinciden.');
           setCargando(false);
           return;
         }
         const res = await confirmarRecuperacion(uidReset, tokenReset, password);
-        // Limpia ?uid=...&token=... de la barra del navegador y vuelve a Login
-        window.history.replaceState({}, '', '/');
+        window.history.replaceState({}, '', window.location.pathname);
+        irARuta('login');
         setMensajeOk(res.mensaje + ' Ya puedes iniciar sesión.');
-        cambiarModo('login');
         setPassword('');
       }
     } catch (err) {
@@ -124,6 +224,8 @@ export default function AuthForm({ onLoginExitoso }) {
         setError(err.rut[0]);
       } else if (err?.nombre_completo) {
         setError(err.nombre_completo[0]);
+      } else if (err?.correo_contacto) {
+        setError(err.correo_contacto[0]);
       } else if (err?.password) {
         setError(err.password[0]);
       } else if (err?.new_password) {
@@ -136,66 +238,188 @@ export default function AuthForm({ onLoginExitoso }) {
     }
   }
 
-  return (
-    <div className="container py-5">
-      <div className="row justify-content-center">
-        <div className="col-md-6 col-lg-5">
-          <div className="card shadow-sm border-0">
-            <div className="card-header bg-primary text-white text-center py-3">
-              <h4 className="mb-0 fw-bold">Sistema OIRS - Padre Las Casas</h4>
-              <small>Departamento de Salud Municipal</small>
-            </div>
+  const tituloBarra = {
+    login: 'Acceso a Usuarios Registrados',
+    registro: 'Registro de Cuenta Ciudadana',
+    recuperar: 'Recuperar Contraseña',
+    nueva_clave: 'Establecer Nueva Contraseña',
+  }[modo];
 
-            <div className="card-body p-4">
-              {/* Pestañas principales visibles solo en Login y Registro */}
-              {(modo === 'login' || modo === 'registro') && (
-                <ul className="nav nav-pills nav-fill mb-4">
-                  <li className="nav-item">
-                    <button
-                      type="button"
-                      className={`nav-link ${modo === 'login' ? 'active' : ''}`}
-                      onClick={() => cambiarModo('login')}
-                    >
-                      Iniciar Sesión
-                    </button>
+  return (
+    <div>
+      {/* Pantalla inicial de opciones de acceso */}
+      {modo === 'inicio' && (
+        <>
+          <div className="row g-4 mb-4">
+            <div className="col-12 col-lg-8">
+              <h2 className="title-cyan">Información y Plazos de Atención</h2>
+              <p className="mb-0">
+                Bienvenido a la OIRS Digital de la Red de Salud Municipal de Padre Las Casas. A
+                través de esta plataforma usted puede ingresar reclamos, sugerencias, consultas o
+                felicitaciones dirigidas a nuestros establecimientos (CESFAM). Su requerimiento
+                será respondido en un plazo máximo de <strong>15 días hábiles</strong> (Ley N°
+                20.584).
+              </p>
+            </div>
+            <div className="col-12 col-lg-4">
+              <div className="p-3 bg-light border-start border-4 border-primary rounded-end h-100">
+                <h5 className="fw-bold mb-2">
+                  <i className="fa-solid fa-circle-info text-primary me-1"></i> Canales de Atención
+                </h5>
+                <ul className="list-unstyled mb-0 small">
+                  <li className="mb-1">
+                    <i className="fa-solid fa-location-dot text-primary me-2"></i> Maquehue N° 1441,
+                    Padre Las Casas
                   </li>
-                  <li className="nav-item">
-                    <button
-                      type="button"
-                      className={`nav-link ${modo === 'registro' ? 'active' : ''}`}
-                      onClick={() => cambiarModo('registro')}
-                    >
-                      Registrarse (Ciudadano)
-                    </button>
+                  <li className="mb-1">
+                    <i className="fa-regular fa-clock text-primary me-2"></i> Lun a Vie: 08:30 a
+                    13:00 hrs.
+                  </li>
+                  <li>
+                    <i className="fa-solid fa-phone text-primary me-2"></i> 45 2 590 000
                   </li>
                 </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="section-bar">
+            <i className="fa-solid fa-door-open me-2"></i> Seleccione cómo desea ingresar al portal
+          </div>
+
+          <div className="row g-4">
+            <div className="col-12 col-md-6">
+              <div
+                role="button"
+                tabIndex={0}
+                className="access-mode-card"
+                onClick={() => irARuta('login')}
+                onKeyDown={(e) => e.key === 'Enter' && irARuta('login')}
+              >
+                <div className="d-flex align-items-start gap-3">
+                  <div className="text-primary fs-2">
+                    <i className="fa-solid fa-user-check"></i>
+                  </div>
+                  <div>
+                    <h4 className="fw-bold mb-2">Ingresar con mi Cuenta</h4>
+                    <p className="text-muted mb-3">
+                      Inicie sesión con su RUT y contraseña para ingresar solicitudes, revisar sus
+                      folios o gestionar casos OIRS.
+                    </p>
+                    <span className="btn btn-plc btn-sm">
+                      Ir a Iniciar Sesión <i className="fa-solid fa-arrow-right ms-1"></i>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="col-12 col-md-6">
+              <div
+                role="button"
+                tabIndex={0}
+                className="access-mode-card"
+                onClick={() => irARuta('registro')}
+                onKeyDown={(e) => e.key === 'Enter' && irARuta('registro')}
+              >
+                <div className="d-flex align-items-start gap-3">
+                  <div className="text-primary fs-2">
+                    <i className="fa-solid fa-user-plus"></i>
+                  </div>
+                  <div>
+                    <h4 className="fw-bold mb-2">Crear Cuenta Ciudadana</h4>
+                    <p className="text-muted mb-3">
+                      ¿Primera vez en el portal? Regístrese con su RUT y datos básicos para enviar
+                      requerimientos y evaluar la atención.
+                    </p>
+                    <span className="btn btn-plc btn-sm">
+                      Ir a Registrarse <i className="fa-solid fa-arrow-right ms-1"></i>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Vistas dedicadas con campos en vertical centrados */}
+      {modo !== 'inicio' && (
+        <div className="row justify-content-center">
+          <div className="col-12 col-md-8 col-lg-6">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm fw-bold"
+                onClick={() => irARuta('inicio')}
+              >
+                <i className="fa-solid fa-arrow-left me-1"></i> Volver
+              </button>
+              {modo === 'login' && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm text-decoration-none fw-semibold"
+                  onClick={() => irARuta('registro')}
+                >
+                  ¿No tienes cuenta? Regístrate aquí
+                </button>
+              )}
+              {modo === 'registro' && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm text-decoration-none fw-semibold"
+                  onClick={() => irARuta('login')}
+                >
+                  ¿Ya tienes cuenta? Inicia sesión
+                </button>
+              )}
+            </div>
+
+            <div className="section-bar">
+              <i className="fa-solid fa-key me-2"></i>
+              {tituloBarra}
+            </div>
+
+            <div className="aesthetic-table-card p-4">
+              {error && (
+                <div className="alert alert-danger" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation me-2"></i>
+                  {error}
+                </div>
+              )}
+              {mensajeOk && (
+                <div className="alert alert-success" role="alert">
+                  <i className="fa-solid fa-circle-check me-2"></i>
+                  {mensajeOk}
+                </div>
               )}
 
-              {modo === 'recuperar' && (
-                <h5 className="fw-bold mb-3 text-center">Recuperar Contraseña</h5>
-              )}
-              {modo === 'nueva_clave' && (
-                <h5 className="fw-bold mb-3 text-center">Establecer Nueva Contraseña</h5>
-              )}
-
-              {error && <div className="alert alert-danger">{error}</div>}
-              {mensajeOk && <div className="alert alert-success">{mensajeOk}</div>}
-
-              <form onSubmit={manejarSubmit}>
-                {/* Campo RUT visible en Login, Registro y Recuperar */}
+              <form onSubmit={manejarSubmit} noValidate>
+                {/* Campo RUT */}
                 {modo !== 'nueva_clave' && (
                   <div className="mb-3">
-                    <label className="form-label fw-semibold">RUT</label>
+                    <label className="form-label fw-bold" htmlFor="authRut">
+                      RUT *
+                    </label>
                     <input
+                      id="authRut"
                       type="text"
                       className={`form-control ${
-                        tieneRut ? (rutEsValido ? 'is-valid' : 'is-invalid') : ''
+                        faltaRut
+                          ? 'is-invalid'
+                          : tieneRut
+                          ? rutEsValido
+                            ? 'is-valid'
+                            : 'is-invalid'
+                          : ''
                       }`}
                       placeholder="Ej: 19123456-1"
                       value={rut}
                       onChange={(e) => setRut(e.target.value)}
-                      required
                     />
+                    {faltaRut && (
+                      <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                    )}
                     {tieneRut && rutEsValido && (
                       <div className="valid-feedback">✓ RUT válido</div>
                     )}
@@ -205,74 +429,96 @@ export default function AuthForm({ onLoginExitoso }) {
                   </div>
                 )}
 
+                {/* Campos exclusivos de Registro en vertical */}
                 {modo === 'registro' && (
                   <>
-                    <div className="row">
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label fw-semibold">Nombres</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Ej: Camila Paz"
-                          value={nombres}
-                          onChange={(e) => setNombres(soloLetras(e.target.value))}
-                          required
-                        />
-                      </div>
-                      <div className="col-md-6 mb-3">
-                        <label className="form-label fw-semibold">Apellidos</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          placeholder="Ej: Rojas Vidal"
-                          value={apellidos}
-                          onChange={(e) => setApellidos(soloLetras(e.target.value))}
-                          required
-                        />
-                      </div>
+                    <div className="mb-3">
+                      <label className="form-label fw-bold" htmlFor="authNombres">
+                        Nombres *
+                      </label>
+                      <input
+                        id="authNombres"
+                        type="text"
+                        className={`form-control ${faltaNombres ? 'is-invalid' : ''}`}
+                        placeholder="Ej: Camila Paz"
+                        value={nombres}
+                        onChange={(e) => setNombres(soloLetras(e.target.value))}
+                      />
+                      {faltaNombres && (
+                        <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                      )}
                     </div>
 
                     <div className="mb-3">
-                      <label className="form-label fw-semibold">
-                        Correo de contacto <span className="text-muted fw-normal">(opcional)</span>
+                      <label className="form-label fw-bold" htmlFor="authApellidos">
+                        Apellidos *
                       </label>
                       <input
+                        id="authApellidos"
+                        type="text"
+                        className={`form-control ${faltaApellidos ? 'is-invalid' : ''}`}
+                        placeholder="Ej: Rojas Vidal"
+                        value={apellidos}
+                        onChange={(e) => setApellidos(soloLetras(e.target.value))}
+                      />
+                      {faltaApellidos && (
+                        <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                      )}
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label fw-bold" htmlFor="authCorreo">
+                        Correo de contacto *
+                      </label>
+                      <input
+                        id="authCorreo"
                         type="email"
                         className={`form-control ${
-                          tieneCorreo ? (correoEsValido ? 'is-valid' : 'is-invalid') : ''
+                          faltaCorreo
+                            ? 'is-invalid'
+                            : tieneCorreo
+                            ? correoEsValido
+                              ? 'is-valid'
+                              : 'is-invalid'
+                            : ''
                         }`}
                         placeholder="nombre@correo.cl"
                         value={correoContacto}
                         onChange={(e) => setCorreoContacto(e.target.value)}
                       />
+                      {faltaCorreo && (
+                        <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                      )}
                       {tieneCorreo && correoEsValido && (
                         <div className="valid-feedback">✓ Correo válido</div>
                       )}
                       {tieneCorreo && !correoEsValido && (
-                        <div className="invalid-feedback">✕ Ingresa un correo válido (ej. nombre@correo.cl)</div>
+                        <div className="invalid-feedback">
+                          ✕ Ingresa un correo válido (ej. nombre@correo.cl)
+                        </div>
                       )}
                     </div>
                   </>
                 )}
 
-                {/* Campo Contraseña visible en Login, Registro y Nueva Clave */}
+                {/* Campo Contraseña */}
                 {modo !== 'recuperar' && (
-                  <div className="mb-4">
-                    <label className="form-label fw-semibold">
-                      {modo === 'nueva_clave' ? 'Nueva Contraseña' : 'Contraseña'}
+                  <div className="mb-3">
+                    <label className="form-label fw-bold" htmlFor="authPass">
+                      {modo === 'nueva_clave' ? 'Nueva Contraseña *' : 'Contraseña *'}
                     </label>
-                    <div className="input-group">
+                    <div className="input-group has-validation">
                       <input
+                        id="authPass"
                         type={mostrarPassword ? 'text' : 'password'}
-                        className="form-control"
+                        className={`form-control ${faltaPassword ? 'is-invalid' : ''}`}
                         placeholder={
                           modo === 'registro' || modo === 'nueva_clave'
-                            ? 'Mín. 8 caracteres, mayúscula, minúscula, número y símbolo'
+                            ? 'Cree una contraseña segura'
                             : 'Ingrese su contraseña'
                         }
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        required
                       />
                       <button
                         type="button"
@@ -280,31 +526,84 @@ export default function AuthForm({ onLoginExitoso }) {
                         onClick={() => setMostrarPassword(!mostrarPassword)}
                         aria-label="Mostrar u ocultar contraseña"
                       >
-                        {mostrarPassword ? (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                            <path d="m10.79 12.912-1.614-1.615a3.5 3.5 0 0 1-4.474-4.474l-2.06-2.06C.938 6.278 0 8 0 8s3 5.5 8 5.5a7 7 0 0 0 2.79-.588M5.21 3.088A7 7 0 0 1 8 2.5c5 0 8 5.5 8 5.5s-.939 1.721-2.641 3.238l-2.062-2.062a3.5 3.5 0 0 0-4.474-4.474z"/>
-                            <path d="M5.525 7.646a2.5 2.5 0 0 0 2.829 2.829zm4.95.708-2.829-2.83a2.5 2.5 0 0 1 2.829 2.829zm3.171 6-12-12 .708-.708 12 12z"/>
-                          </svg>
-                        ) : (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                            <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/>
-                            <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/>
-                          </svg>
-                        )}
+                        <i className={`fa-solid ${mostrarPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
                       </button>
+                      {faltaPassword && (
+                        <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                      )}
                     </div>
+
+                    {/* Checklist visual de requisitos en tiempo real */}
+                    {(modo === 'registro' || modo === 'nueva_clave') && password.length > 0 && (
+                      <div className="mt-2">
+                        <div className="progress mb-2" style={{ height: '6px' }}>
+                          <div
+                            className={`progress-bar ${
+                              passwordEsSegura
+                                ? 'bg-success'
+                                : reglasCumplidas >= 3
+                                ? 'bg-warning'
+                                : 'bg-danger'
+                            }`}
+                            style={{ width: `${porcentajePassword}%` }}
+                          ></div>
+                        </div>
+                        <div
+                          className={`p-3 rounded border small ${
+                            passwordEsSegura
+                              ? 'bg-success-subtle border-success'
+                              : 'bg-danger-subtle border-danger'
+                          }`}
+                        >
+                          <div className="fw-bold mb-1">
+                            {passwordEsSegura ? (
+                              <span className="text-success">
+                                <i className="fa-solid fa-shield-check me-1"></i> ¡Contraseña segura!
+                              </span>
+                            ) : (
+                              <span className="text-danger">
+                                <i className="fa-solid fa-circle-exclamation me-1"></i> Para crear
+                                una clave segura te falta:
+                              </span>
+                            )}
+                          </div>
+                          <ul className="list-unstyled mb-0">
+                            {reglasPassword.map((regla) => (
+                              <li
+                                key={regla.texto}
+                                className={
+                                  regla.cumple ? 'text-success fw-semibold' : 'text-danger'
+                                }
+                              >
+                                <i
+                                  className={`fa-solid ${
+                                    regla.cumple ? 'fa-check' : 'fa-xmark'
+                                  } me-2`}
+                                ></i>
+                                {regla.texto}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {/* Confirmar Contraseña visible en Registro y Nueva Clave */}
+                {/* Confirmar Contraseña */}
                 {(modo === 'registro' || modo === 'nueva_clave') && (
                   <div className="mb-4">
-                    <label className="form-label fw-semibold">Confirmar Contraseña</label>
+                    <label className="form-label fw-bold" htmlFor="authConfirmPass">
+                      Confirmar Contraseña *
+                    </label>
                     <div className="input-group has-validation">
                       <input
+                        id="authConfirmPass"
                         type={mostrarConfirmar ? 'text' : 'password'}
                         className={`form-control ${
-                          tieneConfirmacion
+                          faltaConfirmacion
+                            ? 'is-invalid'
+                            : tieneConfirmacion
                             ? passwordsCoinciden
                               ? 'is-valid'
                               : 'is-invalid'
@@ -313,7 +612,6 @@ export default function AuthForm({ onLoginExitoso }) {
                         placeholder="Repite tu contraseña"
                         value={confirmarPassword}
                         onChange={(e) => setConfirmarPassword(e.target.value)}
-                        required
                       />
                       <button
                         type="button"
@@ -321,18 +619,13 @@ export default function AuthForm({ onLoginExitoso }) {
                         onClick={() => setMostrarConfirmar(!mostrarConfirmar)}
                         aria-label="Mostrar u ocultar confirmación de contraseña"
                       >
-                        {mostrarConfirmar ? (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                            <path d="m10.79 12.912-1.614-1.615a3.5 3.5 0 0 1-4.474-4.474l-2.06-2.06C.938 6.278 0 8 0 8s3 5.5 8 5.5a7 7 0 0 0 2.79-.588M5.21 3.088A7 7 0 0 1 8 2.5c5 0 8 5.5 8 5.5s-.939 1.721-2.641 3.238l-2.062-2.062a3.5 3.5 0 0 0-4.474-4.474z"/>
-                            <path d="M5.525 7.646a2.5 2.5 0 0 0 2.829 2.829zm4.95.708-2.829-2.83a2.5 2.5 0 0 1 2.829 2.829zm3.171 6-12-12 .708-.708 12 12z"/>
-                          </svg>
-                        ) : (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                            <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/>
-                            <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/>
-                          </svg>
-                        )}
+                        <i
+                          className={`fa-solid ${mostrarConfirmar ? 'fa-eye-slash' : 'fa-eye'}`}
+                        ></i>
                       </button>
+                      {faltaConfirmacion && (
+                        <div className="invalid-feedback">✕ Este campo es obligatorio</div>
+                      )}
                       {tieneConfirmacion && passwordsCoinciden && (
                         <div className="valid-feedback">✓ Las contraseñas coinciden</div>
                       )}
@@ -343,50 +636,44 @@ export default function AuthForm({ onLoginExitoso }) {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  className="btn btn-primary w-100 fw-semibold"
-                  disabled={cargando}
-                >
+                <button type="submit" className="btn btn-plc w-100 mt-2" disabled={cargando}>
+                  <i className="fa-solid fa-right-to-bracket me-2"></i>
                   {cargando
                     ? 'Procesando...'
                     : modo === 'login'
-                    ? 'Ingresar'
+                    ? 'Ingresar al Portal'
                     : modo === 'registro'
                     ? 'Crear Cuenta Ciudadana'
                     : modo === 'recuperar'
-                    ? 'Enviar enlace de recuperación'
-                    : 'Guardar nueva contraseña'}
+                    ? 'Enviar Enlace de Recuperación'
+                    : 'Guardar Nueva Contraseña'}
                 </button>
 
-                {/* Enlaces inferiores para ir o volver de recuperación */}
-                {modo === 'login' && (
-                  <div className="text-center mt-3">
+                <div className="text-center mt-3">
+                  {modo === 'login' && (
                     <button
                       type="button"
-                      className="btn btn-link btn-sm text-decoration-none"
-                      onClick={() => cambiarModo('recuperar')}
+                      className="btn btn-link btn-sm text-decoration-none fw-semibold"
+                      onClick={() => irARuta('recuperar')}
                     >
-                      ¿Olvidaste tu contraseña?
+                      <i className="fa-solid fa-unlock-keyhole me-1"></i> ¿Olvidaste tu contraseña?
                     </button>
-                  </div>
-                )}
-                {(modo === 'recuperar' || modo === 'nueva_clave') && (
-                  <div className="text-center mt-3">
+                  )}
+                  {(modo === 'recuperar' || modo === 'nueva_clave') && (
                     <button
                       type="button"
-                      className="btn btn-link btn-sm text-decoration-none"
-                      onClick={() => cambiarModo('login')}
+                      className="btn btn-link btn-sm text-decoration-none fw-semibold"
+                      onClick={() => irARuta('login')}
                     >
-                      Volver a Iniciar Sesión
+                      <i className="fa-solid fa-arrow-left me-1"></i> Volver a Iniciar Sesión
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </form>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

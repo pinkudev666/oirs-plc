@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.exceptions import ValidationError
 
 
 # Catálogo de centros de salud municipales (CESFAM)
@@ -37,9 +38,11 @@ class UsuarioBaseManager(BaseUserManager):
 class UsuarioBase(AbstractBaseUser, PermissionsMixin):
     id_usuario = models.AutoField(primary_key=True)
     rut = models.CharField(max_length=12, unique=True)  # Identificador único para iniciar sesión
-    correo_contacto = models.EmailField(max_length=100, blank=True, null=True)
+    correo_contacto = models.EmailField(max_length=100, null=True)
     is_active = models.BooleanField(default=True)  # Permite desactivar cuentas sin borrarlas
     is_staff = models.BooleanField(default=False)  # Permite acceso al panel /admin de Django
+    intentos_fallidos = models.PositiveSmallIntegerField(default=0)  # Contador de intentos de login fallidos
+    cuenta_bloqueada = models.BooleanField(default=False)  # Bloqueo preventivo tras 3 intentos fallidos
 
     # Conecta el manager personalizado al modelo
     objects = UsuarioBaseManager()
@@ -92,17 +95,27 @@ class Funcionario(models.Model):
     )
     # Nombre completo del funcionario para mostrarlo en el Dashboard y trazabilidad
     nombre_completo = models.CharField(max_length=100, default='Sin nombre')
-    # Vincula al funcionario con su CESFAM (necesario para Row-Level Security)
+    # Vincula al funcionario con su CESFAM (opcional solo para el rol Dirección)
     establecimiento = models.ForeignKey(
         Establecimiento,
         on_delete=models.PROTECT,  # Impide borrar un CESFAM si tiene funcionarios asociados
         db_column='id_establecimiento',
         related_name='funcionarios',
+        null=True,
+        blank=True,
     )
     rol_acceso = models.CharField(max_length=50, choices=ROLES)
 
     class Meta:
         db_table = 'funcionario'
+
+    # Valida que Encargado OIRS y Unidad Técnica siempre tengan un recinto asignado
+    def clean(self):
+        super().clean()
+        if self.rol_acceso != 'Dirección' and not self.establecimiento:
+            raise ValidationError({
+                'establecimiento': 'Debe asignar un establecimiento para este rol.'
+            })
 
     def __str__(self):
         return f"{self.nombre_completo} - {self.rol_acceso}"

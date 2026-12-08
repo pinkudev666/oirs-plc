@@ -15,6 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from app_auth.views import (
+    LoginSeguroView, 
     RegistroPacienteView,
     PerfilUsuarioView,
     SolicitarRecuperacionView,
@@ -35,7 +36,7 @@ urlpatterns = [
     # Endpoint público para registrar nuevos ciudadanos (valida RUT y crea UsuarioBase + Paciente)
     path('api/auth/register/', RegistroPacienteView.as_view(), name='registro_paciente'),
     # Endpoint para iniciar sesión con RUT y password (retorna access y refresh token)
-    path('api/auth/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/auth/login/', LoginSeguroView.as_view(), name='token_obtain_pair'),
     # Endpoint para renovar el access token usando el refresh token
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     # Rutas de gestión OIRS (/api/solicitudes/)

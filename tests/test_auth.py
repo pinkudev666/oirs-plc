@@ -104,3 +104,74 @@ class AuthTests(TestCase):
             'new_password': '123',
         })
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+    
+    # 9. Rechaza registro ciudadano sin correo_contacto (ahora obligatorio)
+    def test_registro_exige_correo_contacto(self):
+        res = self.client.post('/api/auth/register/', {
+            'rut': '20123456-5',
+            'nombre_completo': 'Camila Rojas',
+            'password': 'Salud2026!',
+        })
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    # 10. Bloquea la cuenta al 3° fallo de login, envía correo y desbloquea al recuperar
+    def test_bloqueo_tras_tres_intentos_y_desbloqueo(self):
+        usuario = UsuarioBase.objects.create_user(
+            rut='20123456-5',
+            password='Salud2026!',
+            correo_contacto='camila@test.cl',
+        )
+
+        # Primeros 2 intentos fallidos -> 401
+        for _ in range(2):
+            res = self.client.post('/api/auth/login/', {
+                'rut': '20123456-5',
+                'password': 'Incorrecta1!',
+            })
+            self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 3° intento fallido -> 403, bloquea cuenta y envía correo de recuperación
+        res3 = self.client.post('/api/auth/login/', {
+            'rut': '20123456-5',
+            'password': 'Incorrecta1!',
+        })
+        self.assertEqual(res3.status_code, status.HTTP_403_FORBIDDEN)
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.cuenta_bloqueada)
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Incluso con la clave correcta sigue bloqueada hasta recuperar
+        res_bloq = self.client.post('/api/auth/login/', {
+            'rut': '20123456-5',
+            'password': 'Salud2026!',
+        })
+        self.assertEqual(res_bloq.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Al restablecer contraseña se desbloquea y permite iniciar sesión
+        uid = urlsafe_base64_encode(force_bytes(usuario.pk))
+        token = default_token_generator.make_token(usuario)
+        res_conf = self.client.post('/api/auth/password-reset-confirm/', {
+            'uid': uid,
+            'token': token,
+            'new_password': 'NuevaClave2026!',
+        })
+        self.assertEqual(res_conf.status_code, status.HTTP_200_OK)
+
+        res_ok = self.client.post('/api/auth/login/', {
+            'rut': '20123456-5',
+            'password': 'NuevaClave2026!',
+        })
+        self.assertEqual(res_ok.status_code, status.HTTP_200_OK)
+
+    # 11. Un login exitoso reinicia el contador de intentos fallidos a 0
+    def test_login_exitoso_reinicia_intentos_fallidos(self):
+        usuario = UsuarioBase.objects.create_user(
+            rut='20123456-5',
+            password='Salud2026!',
+            correo_contacto='camila@test.cl',
+        )
+        self.client.post('/api/auth/login/', {'rut': '20123456-5', 'password': 'Mala1!'})
+        res = self.client.post('/api/auth/login/', {'rut': '20123456-5', 'password': 'Salud2026!'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.intentos_fallidos, 0)

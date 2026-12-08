@@ -132,6 +132,7 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 
 USE_TZ = True
+TIME_ZONE = 'America/Santiago'
 
 
 # Static files (CSS, JavaScript, Images)
@@ -187,3 +188,27 @@ DEFAULT_FROM_EMAIL = 'oirs@padrelascasas.cl'
 # Ruta del panel admin (en producción se oculta desde .env)
 ADMIN_URL = env('ADMIN_URL', default='admin/')
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Configuración de correo en Django 6.1 (usa SMTP/Mailtrap si EMAIL_HOST está definido; si no, consola)
+if env('EMAIL_HOST', default=''):
+    MAILERS = {
+        'default': {
+            'BACKEND': env(
+                'EMAIL_BACKEND',
+                default='django.core.mail.backends.smtp.EmailBackend',
+            ),
+            'OPTIONS': {
+                'host': env('EMAIL_HOST'),
+                'port': env.int('EMAIL_PORT', default=2525),
+                'username': env('EMAIL_HOST_USER', default=''),
+                'password': env('EMAIL_HOST_PASSWORD', default=''),
+                'use_tls': env.bool('EMAIL_USE_TLS', default=True),
+            },
+        }
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        }
+    }

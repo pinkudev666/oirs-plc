@@ -35,7 +35,7 @@ class EncuestasTests(TestCase):
         self.sol_resuelta = Solicitud.objects.create(
             paciente=self.paciente,
             establecimiento=self.cesfam,
-            tipo_solicitud='Felicitación',
+            tipo_solicitud='Consulta',
             estado='Resuelto',
             motivo='Buena atención',
             respuesta_formal='Muchas gracias por su comentario.',
@@ -87,3 +87,19 @@ class EncuestasTests(TestCase):
         self.assertNotIn('rut', doc_insertado)
         self.assertNotIn('id_paciente', doc_insertado)
         self.assertEqual(doc_insertado['puntuacion'], 7)
+
+    # 5. Bloquea encuesta si la solicitud es de tipo 'Felicitación'
+    def test_bloquea_encuesta_en_felicitacion(self):
+        sol_felic = Solicitud.objects.create(
+            paciente=self.paciente,
+            establecimiento=self.cesfam,
+            tipo_solicitud='Felicitación',
+            estado='Resuelto',
+            motivo='Excelente trato en enfermería',
+        )
+        self.client.force_authenticate(user=self.paciente.usuario)
+        res = self.client.post('/api/encuestas/', {
+            'id_solicitud': sol_felic.id_solicitud,
+            'puntuacion': 7,
+        })
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)

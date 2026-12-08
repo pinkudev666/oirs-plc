@@ -9,7 +9,7 @@ import re
 class RegistroPacienteSerializer(serializers.Serializer):
     rut = serializers.CharField(max_length=12)
     correo_contacto = serializers.EmailField(
-        max_length=100, required=False, allow_blank=True, allow_null=True
+        max_length=100, required=True, allow_blank=False
     )
     # write_only=True evita que la contraseña vuelva en la respuesta JSON
     password = serializers.CharField(write_only=True, min_length=8)

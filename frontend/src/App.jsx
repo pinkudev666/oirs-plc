@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import LayoutInstitucional from './components/LayoutInstitucional';
 import AuthForm from './components/AuthForm';
+import SolicitudPublica from './components/SolicitudPublica';
 import PortalPaciente from './components/PortalPaciente';
 import DashboardFuncionario from './components/DashboardFuncionario';
 import MiPerfil from './components/MiPerfil';
@@ -11,6 +13,19 @@ export default function App() {
   const [verificando, setVerificando] = useState(true);
   // Controla si se muestra la vista "Mi Perfil" en vez del portal/dashboard
   const [verPerfil, setVerPerfil] = useState(false);
+  // Controla si el ciudadano eligió ingresar una solicitud sin registrarse
+  const [modoSinRegistro, setModoSinRegistro] = useState(
+    window.location.hash === '#/sin-registro'
+  );
+
+  // Sincroniza el estado si el usuario cambia el hash en el navegador
+  useEffect(() => {
+    function manejarHash() {
+      setModoSinRegistro(window.location.hash === '#/sin-registro');
+    }
+    window.addEventListener('hashchange', manejarHash);
+    return () => window.removeEventListener('hashchange', manejarHash);
+  }, []);
 
   // Al abrir o recargar la página, verifica si ya existe un token válido guardado
   useEffect(() => {
@@ -37,50 +52,95 @@ export default function App() {
     setVerPerfil(false);
   }
 
+  // Pantalla de carga inicial mientras se valida el token
   if (verificando) {
     return (
-      <div className="container py-5 text-center text-muted">
-        Cargando sesión...
-      </div>
-    );
-  }
-
-  // Si no hay sesión iniciada, muestra la pantalla de Login / Registro
-  if (!perfil) {
-    return (
-      <div className="bg-light min-vh-100">
-        <AuthForm onLoginExitoso={(datos) => setPerfil(datos)} />
-      </div>
-    );
-  }
-
-  // Si ya inició sesión, muestra la barra superior y la vista correspondiente
-  return (
-    <div className="bg-light min-vh-100">
-      <nav className="navbar navbar-dark bg-primary px-4 shadow-sm">
-        <span className="navbar-brand fw-bold">
-          Sistema OIRS — Padre Las Casas
-        </span>
-        <div className="d-flex align-items-center gap-3 text-white">
-          <small>
-            <strong>{perfil.nombre_completo}</strong>{' '}
-            ({perfil.tipo === 'funcionario' ? perfil.rol_acceso : 'Ciudadano'})
-          </small>
-          <button
-            className="btn btn-light btn-sm"
-            onClick={() => setVerPerfil(!verPerfil)}
-          >
-            {verPerfil ? 'Inicio' : 'Mi Perfil'}
-          </button>
-          <button
-            className="btn btn-outline-light btn-sm"
-            onClick={cerrarSesion}
-          >
-            Cerrar sesión
-          </button>
+      <LayoutInstitucional
+        tituloBanner="OIRS Digital — Salud Municipal"
+        migaActual="Verificando sesión"
+      >
+        <div className="py-5 text-center text-muted">
+          <div className="spinner-border text-primary me-2" role="status"></div>
+          Cargando sesión...
         </div>
-      </nav>
+      </LayoutInstitucional>
+    );
+  }
 
+  // Si no hay sesión iniciada, permite Login/Registro o Ingreso Ciudadano sin Registro
+  if (!perfil) {
+    if (modoSinRegistro) {
+      return (
+        <LayoutInstitucional
+          tituloBanner="Ingreso Ciudadano OIRS"
+          migaActual="Solicitud sin Registro"
+        >
+          <SolicitudPublica
+            onVolverLogin={() => {
+              setModoSinRegistro(false);
+              window.location.hash = '#/login';
+            }}
+          />
+        </LayoutInstitucional>
+      );
+    }
+
+    return (
+      <LayoutInstitucional
+        tituloBanner="OIRS Digital — Salud Municipal"
+        migaActual="Acceso al Portal"
+      >
+        <div className="mx-auto mb-4" style={{ maxWidth: '520px' }}>
+          <div className="aesthetic-table-card p-3 d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 bg-light">
+            <div className="small text-dark">
+              <strong>¿No deseas registrarte?</strong>
+              <div className="text-muted">Puedes ingresar tu solicitud solo con tu RUT.</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-plc btn-sm text-nowrap"
+              onClick={() => {
+                setModoSinRegistro(true);
+                window.location.hash = '#/sin-registro';
+              }}
+            >
+              <i className="fa-solid fa-file-signature me-1"></i> Ingresar sin Registro
+            </button>
+          </div>
+        </div>
+        <AuthForm onLoginExitoso={(datos) => setPerfil(datos)} />
+      </LayoutInstitucional>
+    );
+  }
+
+  // Etiqueta legible del rol para la barra superior y el banner
+  const esFuncionario = perfil.tipo === 'funcionario';
+  const rolLegible = esFuncionario ? perfil.rol_acceso : null;
+  const esDireccion = esFuncionario && perfil.rol_acceso === 'Dirección';
+
+  let tituloBanner = 'OIRS Digital — Salud Municipal';
+  let migaActual = 'Portal Ciudadano';
+
+  if (verPerfil) {
+    tituloBanner = 'Mi Perfil de Usuario';
+    migaActual = 'Mi Perfil';
+  } else if (esDireccion) {
+    tituloBanner = 'Control de Gestión y Plazos';
+    migaActual = 'Dirección Dpto. Salud';
+  } else if (esFuncionario) {
+    tituloBanner = 'Dashboard Operativo OIRS';
+    migaActual = 'Encargado CESFAM';
+  }
+
+  return (
+    <LayoutInstitucional
+      usuario={{ ...perfil, rol: rolLegible }}
+      tituloBanner={tituloBanner}
+      migaActual={migaActual}
+      vistaPerfil={verPerfil}
+      onTogglePerfil={() => setVerPerfil(!verPerfil)}
+      onCerrarSesion={cerrarSesion}
+    >
       {/* Si verPerfil está activo muestra MiPerfil; si no, el portal según rol */}
       {verPerfil ? (
         <MiPerfil
@@ -93,6 +153,6 @@ export default function App() {
       ) : (
         <DashboardFuncionario perfil={perfil} />
       )}
-    </div>
+    </LayoutInstitucional>
   );
 }

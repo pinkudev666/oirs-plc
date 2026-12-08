@@ -43,6 +43,13 @@ class EncuestaSatisfaccionView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        # Las felicitaciones no requieren respuesta ni encuesta de satisfacción
+        if solicitud.tipo_solicitud == 'Felicitación':
+            return Response(
+                {'detail': 'Las felicitaciones no requieren encuesta de satisfacción.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # 2. Regla de negocio (sección 6.5 / TC-05): solo tickets en estado 'Resuelto'
         if solicitud.estado != 'Resuelto':
             return Response(
